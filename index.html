@@ -134,7 +134,7 @@ function guessCat(t){
 }
 
 /* ---- ひとこと入力のルール読み取り（AIなし・即時） ---- */
-function parse(raw){
+function parse(raw,ctx){
   let s=raw.replace(/[０-９]/g,c=>String.fromCharCode(c.charCodeAt(0)-0xFEE0)).replace(/：/g,':').replace(/／/g,'/').replace(/[～〜ー−]/g,'~').replace(/　/g,' ');
   const now=today();let d=null,loc='',m;
   const cut=re=>{const r=s.match(re);if(r)s=s.replace(r[0],' ');return r};
@@ -154,10 +154,18 @@ function parse(raw){
   let st=null,en=null;
   if(m=cut(new RegExp(T+'\\s*(?:~|-|から)\\s*'+T+'(?:まで)?'))){st=tm(m[1],m[2],m[3],m[4],m[5]);en=tm(m[6]||m[1],m[7],m[8],m[9],m[10]);if(en<=st&&en<720)en+=720}
   else if(m=cut(new RegExp(T+'(?:から|~)?'))){st=tm(m[1],m[2],m[3],m[4],m[5])}
-  if(!d&&st!==null)d=new Date(now);
+  const explicit=d?iso(d):null;
+  if(!d&&st!==null)d=ctx?toDate(ctx):new Date(now);
   const title=s.replace(/^[\s、,にのでからは]+|[\s、,にでからは]+$/g,'').replace(/\s+/g,' ').trim();
-  if(!d||!title)return null;
-  return norm({title,date:iso(d),start:st!==null?fmtT(st):null,end:en!==null?fmtT(en):null,location:loc});
+  if(!d||!title)return [null,explicit];
+  return [norm({title,date:iso(d),start:st!==null?fmtT(st):null,end:en!==null?fmtT(en):null,location:loc}),explicit];
+}
+/* 何行・何件でも：行や「。」、日付の前の「、」で区切って1件ずつ読む。日付だけの行は次の行に引き継ぐ */
+function parseMany(text){
+  const segs=text.split(/[\n。]+|、(?=\s*(?:[0-9０-９]|今日|明日|明後日|あさって|来週|再来週|今週|[日月火水木金土]曜))/).map(x=>x.trim()).filter(Boolean);
+  let ctx=null;const out=[],bad=[];
+  for(const g of segs){const [e,ex]=parse(g,ctx);if(ex)ctx=ex;if(e)out.push(e);else if(!ex)bad.push(g)}
+  return {out,bad};
 }
 
 function norm(e){
@@ -253,10 +261,10 @@ function onType(){
   if(fromAI&&!v)return;
   fromAI=false;
   if(!v){cands=[];status('');render();return}
-  const multi=/\n/.test(v)||v.length>60;
-  const e=multi?null:parse(v);
-  cands=e?[e]:[];
-  status(e?'':(sample?'「AIで読み取る」を押すと、文章から予定を探します。':'日付が読み取れませんでした。「明日」「金曜」「12/24」などを入れてみてください。'));
+  const {out,bad}=parseMany(v);
+  cands=out;
+  const hint=bad.length?'読み取れなかった部分：'+bad.slice(0,3).join('／')+(bad.length>3?' ほか':'')+(sample?'。「AIで読み取る」も試せます。':'。「明日」「金曜」「12/24」や「15時」を入れてみてください。'):(out.length>1?out.length+'件読み取りました。':'');
+  status(out.length||bad.length?hint:'');
   render();
 }
 
