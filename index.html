@@ -129,7 +129,7 @@ const fmtT=m=>Math.floor(m/60)+':'+p2(m%60);
 function guessCat(t){
   if(/バイト|シフト|出勤|勤務|仕事/.test(t))return 'バイト';
   if(/学校|授業|講義|テスト|試験|ゼミ|時間割|登校|補習|宿題|提出/.test(t))return '学校';
-  if(/稽古|レッスン|練習|部活|教室|リハ|塾|トレーニング/.test(t))return '稽古';
+  if(/稽古|レッスン|練習|部活|教室|リハ|塾|トレーニング|オペラ|オケ|合わせ|GP|ゲネ|本番|小屋入り|公演|舞台|発表会|コンサート/.test(t))return '稽古';
   return 'プライベート';
 }
 
@@ -139,6 +139,7 @@ function parse(raw,ctx){
   const now=today();let d=null,loc='',m;
   const cut=re=>{const r=s.match(re);if(r)s=s.replace(r[0],' ');return r};
   if(m=cut(/@\s*(\S+)/))loc=m[1];
+  cut(/[(（]\s*[日月火水木金土](?:曜日?)?\s*[)）]/);
   if(m=cut(/(\d{1,2})月(\d{1,2})日?|(\d{1,2})\/(\d{1,2})/)){
     d=new Date(now.getFullYear(),+(m[1]||m[3])-1,+(m[2]||m[4]));if(d<now)d.setFullYear(d.getFullYear()+1);
   }else if(cut(/明後日|あさって/))d=new Date(now.getFullYear(),now.getMonth(),now.getDate()+2);
@@ -156,7 +157,7 @@ function parse(raw,ctx){
   else if(m=cut(new RegExp(T+'(?:から|~)?'))){st=tm(m[1],m[2],m[3],m[4],m[5])}
   const explicit=d?iso(d):null;
   if(!d&&st!==null)d=ctx?toDate(ctx):new Date(now);
-  const title=s.replace(/^[\s、,にのでからは]+|[\s、,にでからは]+$/g,'').replace(/\s+/g,' ').trim();
+  const title=s.replace(/^(?:[\s、,]|から|まで|に)+/,'').replace(/(?:[\s、,]|から|まで|に)+$/,'').replace(/\s+/g,' ').trim();
   if(!d||!title)return [null,explicit];
   return [norm({title,date:iso(d),start:st!==null?fmtT(st):null,end:en!==null?fmtT(en):null,location:loc}),explicit];
 }
