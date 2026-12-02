@@ -19,6 +19,7 @@
 --warn-bg:light-dark(#fff1d6,#3a2c12);--warn:light-dark(#8a5300,#ffcf7a)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 "Zen Kaku Gothic New",system-ui,sans-serif;overflow-x:clip}
 main{max-width:600px;margin:0 auto;padding:28px 16px 56px}
 h1{font-size:clamp(26px,6vw,34px);line-height:1.1;margin:0 0 6px;font-weight:900;text-wrap:balance}
@@ -86,11 +87,6 @@ li button{border:0;background:none;color:var(--sub);font-size:18px;min-width:36p
 <p class="lead">打つか貼るだけ。日時を読み取って、カレンダーに入れます。</p>
 
 <textarea id="q" rows="2" placeholder="明日15時 歯医者　／　日程が書かれた文章を貼り付け" aria-label="予定または日程の文章"></textarea>
-<div class="tools">
-  <label class="btn" id="picLbl" hidden>スクショ・写真から<input id="pic" type="file" accept="image/*"></label>
-  <button class="btn pri grow" id="ai" type="button" hidden>AIで読み取る</button>
-</div>
-<div class="thumb" id="thumb" hidden><img id="thumbImg" alt=""><span id="thumbName"></span><button class="btn" id="thumbX" type="button" style="min-height:36px;padding:0 10px;font-size:13px">外す</button></div>
 <div class="chips" id="chips">
   <button type="button">明日15時 歯医者</button>
   <button type="button">来週火曜 15時からレッスン</button>
@@ -317,13 +313,6 @@ function saveIcs(list){
 
 $('q').addEventListener('input',onType);
 $('chips').addEventListener('click',ev=>{const b=ev.target.closest('button');if(!b)return;$('q').value=b.textContent;onType()});
-$('ai').addEventListener('click',runAI);
-$('pic').addEventListener('change',()=>{
-  const f=$('pic').files[0];if(!f)return;file=f;
-  try{$('thumbImg').src=URL.createObjectURL(f)}catch(_){}
-  $('thumbName').textContent=f.name||'画像';$('thumb').hidden=false;$('pic').value='';runAI();
-});
-$('thumbX').addEventListener('click',()=>{file=null;$('thumb').hidden=true});
 $('cands').addEventListener('click',ev=>{
   const el=ev.target.closest('[data-act]');if(!el)return;const i=+el.dataset.i,e=cands[i];if(!e)return;
   const a=el.dataset.act;
@@ -339,9 +328,6 @@ render();
 
 if(window.claude&&claude.use){
   claude.use('downloads').then(x=>{dl=x;render()}).catch(()=>{});
-  claude.use('sample').then(async s=>{if(!s)return;sample=s;$('ai').hidden=false;
-    try{const l=await s.limits();imgOK=!!(l&&l.images);if(imgOK){$('picLbl').hidden=false;$('pic').accept=l.images.mediaTypes.join(',')}}catch(_){}
-    onType()}).catch(()=>{});
   Promise.all([claude.use('db'),claude.use('user')]).then(async([db,u])=>{
     if(!db||!u)return;const id=await u.id();if(!id)return;
     ref=db.doc('data/users/'+id+'/schedule');
